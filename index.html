@@ -63,6 +63,8 @@
     .text-button:hover { color: var(--text); }
 
     .hero { padding: 35px 0 26px; }
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+    .hero .button { flex-shrink: 0; }
     .hero h1 { font-size: clamp(2.65rem, 5.4vw, 4.4rem); line-height: 1; letter-spacing: -.065em; }
     .hero p { margin-top: 12px; color: var(--muted); line-height: 1.45; }
     .layout { display: grid; grid-template-columns: minmax(0, 1.93fr) minmax(300px, 1fr); align-items: start; gap: 22px; }
@@ -70,6 +72,12 @@
     .panel { min-width: 0; border: 1px solid var(--border); border-radius: 26px; background: var(--panel); box-shadow: 0 12px 32px #151c1538; }
     .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
     .panel-head h2 { font-size: 1.57rem; letter-spacing: -.025em; }
+    .room-panel { margin-bottom: 18px; padding: 16px 19px; }
+    .room-panel h2 { margin-bottom: 5px; }
+    .room-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 12px; }
+    .room-actions .field { flex: 1 1 240px; }
+    .room-actions select { width: 100%; min-height: 43px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-deep); color: var(--text); font: inherit; }
+    .room-panel #room-error { margin-top: 8px; color: var(--clay); }
     .table-panel { padding: 21px 23px 17px; }
     .table-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
     .badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #57604a; border-radius: 99px; padding: 6px 10px; color: var(--muted); font-size: .76rem; font-weight: 700; white-space: nowrap; }
@@ -228,6 +236,7 @@
       .hand-rankings { top: 58px; right: 14px; max-height: calc(100dvh - 72px); }
       .hero { padding: 25px 0 19px; }
       .hero p { font-size: .87rem; margin-top: 8px; }
+      .hero { flex-wrap: wrap; }
       .table-panel, .player-panel { padding: 16px 15px; border-radius: 21px; }
       .table-scene { min-height: 193px; margin: 8px 0 5px; padding: 14px 0 18px; }
       .felt, .playing .felt { width: calc(100% - 13px); height: 161px; border-width: 6px; }
@@ -299,9 +308,26 @@
 
   <main class="wrap">
     <div class="hero">
-      <h1>Poker table</h1>
-      <p>Deal your own cards and track everyone’s chips here.</p>
+      <div><h1>Poker table</h1><p>Deal your own cards and track everyone’s chips here.</p></div>
+      <button class="button subtle" type="button" id="live-toggle" aria-expanded="false" aria-controls="live-room">Live table</button>
     </div>
+
+    <section class="panel room-panel" id="live-room" aria-labelledby="room-title" hidden>
+      <div class="panel-head"><h2 id="room-title">Live table</h2></div>
+      <p class="hint" id="room-status" role="status">Start a room, then share its link with your family.</p>
+      <button class="button primary room-actions" type="button" id="create-room">Start live table</button>
+      <div class="room-actions" id="host-tools" hidden>
+        <label class="field" for="room-link">Guest invite link<input type="text" id="room-link" readonly></label>
+        <button class="button primary" type="button" id="copy-room">Copy invite</button>
+        <button class="button subtle" type="button" id="end-room">End live table</button>
+      </div>
+      <form class="room-actions" id="claim-form" hidden>
+        <label class="field" for="claim-seat">Player seat<select id="claim-seat" required></select></label>
+        <button class="button primary" type="submit" id="claim-button">Take seat</button>
+      </form>
+      <button class="text-button" type="button" id="leave-room" hidden>Leave live table</button>
+      <p class="hint" id="room-error" role="status" hidden></p>
+    </section>
 
     <div class="layout" id="layout">
       <section class="panel table-panel" aria-labelledby="table-title">
@@ -353,7 +379,7 @@
                 <button class="button primary" id="bet" type="submit">Bet</button>
               </form>
             </div>
-            <div class="round-controls">
+            <div class="round-controls" id="round-controls">
               <button class="button subtle" type="button" id="next">Next round</button>
               <button class="button primary" type="button" id="award">Select winners</button>
             </div>
@@ -452,6 +478,11 @@
 
     const $ = id => document.getElementById(id);
     const storageKey = 'emilia-poker-v1';
+    const hostSessionKey = 'emilia-poker-host-v1';
+    const roomHash = new URLSearchParams(location.hash.slice(1));
+    const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+    const guestInvite = uuid.test(roomHash.get('table') ?? '') && uuid.test(roomHash.get('key') ?? '')
+      ? { table: roomHash.get('table'), key: roomHash.get('key') } : null;
     const streets = ['Preflop', 'Flop', 'Turn', 'River'];
     const actionPrefixes = ['', 'seat-'];
     const seatMenu = $('seat-actions');
@@ -475,10 +506,12 @@
     let drag = null;
     let ignoreDragClick = false;
     let movingId = null;
+    let liveRoom = null;
+    let peerLoader;
 
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (saved && Array.isArray(saved.data?.players) && Array.isArray(saved.history)) {
+      if (!guestInvite && saved && Array.isArray(saved.data?.players) && Array.isArray(saved.history)) {
         data = saved.data;
         history = saved.history;
         selectedId = saved.selectedId;
@@ -488,6 +521,7 @@
     }
 
     function save() {
+      if (guestInvite) return;
       try {
         localStorage.setItem(storageKey, JSON.stringify({ data, history, selectedId }));
         $('save-status').textContent = 'Saved on this device';
@@ -505,6 +539,7 @@
       render();
       save();
       $('status').textContent = message;
+      publishRoom(message, true);
     }
 
     const playerById = id => data.players.find(player => player.id === id);
@@ -619,7 +654,7 @@
         const seat = seatFor(player.id);
         const name = escaped(player.name);
         const hand = data.hand;
-        const canAct = live.length > 1 && eligibleToAct(player) && (!hand.order || player.id === selectedId);
+        const canAct = live.length > 1 && eligibleToAct(player) && (!hand.order || player.id === selectedId) && canUseSeat(player.id);
         let status = '';
         if (seat?.folded) status = 'Folded';
         else if (seat && !player.chips) status = 'All-in';
@@ -630,25 +665,26 @@
         if (player.id === hand?.dealerId) roles.push('Dealer');
         if (player.id === hand?.smallBlindId) roles.push('SB');
         if (player.id === hand?.bigBlindId) roles.push('BB');
+        if (guestInvite && player.id === liveRoom?.ownSeat) roles.push('Your seat');
         const detail = [...roles, status, contribution].filter(Boolean).join(' · ');
         const contents = `<span class="avatar" aria-hidden="true">${escaped(Array.from(player.name)[0].toLocaleUpperCase())}</span>
           <span><span class="seat-name">${name}</span><span class="seat-stack numbers">${chipCount(player.chips)}</span>
           ${detail ? `<span class="seat-status numbers">${detail}</span>` : ''}${canAct ? `<span class="seat-action-label">${hand.order ? 'To act · Actions' : 'Actions'}</span>` : ''}</span>`;
 
-        if (!data.hand) return `<button type="button" class="seat-card" title="Edit ${name}" data-edit="${player.id}" aria-label="Edit ${name}, ${chipCount(player.chips)}">${contents}</button>`;
+        if (!data.hand && !guestInvite) return `<button type="button" class="seat-card" title="Edit ${name}" data-edit="${player.id}" aria-label="Edit ${name}, ${chipCount(player.chips)}">${contents}</button>`;
         if (canAct) {
           return `<button type="button" class="seat-card" title="${name}" data-select="${player.id}" aria-pressed="${player.id === selectedId}" aria-haspopup="dialog" aria-expanded="false" aria-controls="seat-actions">${contents}</button>`;
         }
         return `<div class="seat-card${seat?.folded ? ' folded' : ''}" title="${name}">${contents}</div>`;
       };
-      const cardWithGrip = player => `${cardFor(player)}<button type="button" class="seat-grip" data-move="${player.id}" aria-label="Move ${escaped(player.name)}" title="Move ${escaped(player.name)}"></button>`;
+      const cardWithGrip = player => `${cardFor(player)}${guestInvite ? '' : `<button type="button" class="seat-grip" data-move="${player.id}" aria-label="Move ${escaped(player.name)}" title="Move ${escaped(player.name)}"></button>`}`;
       const renderSlot = (slot, tag) => {
         const player = assigned.get(slot);
         return `<${tag} class="seat-slot" data-seat="${slot}">${player && !player.position ? cardWithGrip(player) : ''}</${tag}>`;
       };
 
       scene.classList.toggle('has-seats', assigned.size > 0);
-      $('seat-help').hidden = assigned.size === 0;
+      $('seat-help').hidden = assigned.size === 0 || Boolean(guestInvite);
       for (const rail of ['far', 'near']) {
         const last = Math.max(3, ...Array.from(assigned.keys(), slot => slot.startsWith(`${rail}-`) ? Number(slot.split('-')[1]) : 0));
         const list = $(`${rail}-seats`);
@@ -674,13 +710,14 @@
       const pending = waitingFor(live, target);
       const canAward = canAwardPot(live, pending);
       const fundedPlayers = data.players.filter(player => player.chips > 0).length;
-      if (hand && (hand.order ? !pending.some(player => player.id === selectedId) : !eligibleToAct(playerById(selectedId)))) selectNext(selectedId, live);
+      if (!guestInvite && hand && (hand.order ? !pending.some(player => player.id === selectedId) : !eligibleToAct(playerById(selectedId)))) selectNext(selectedId, live);
       const actor = hand ? playerById(selectedId) : null;
       const canAct = Boolean(actor && live.length > 1);
       const seat = canAct ? seatFor(actor.id) : null;
+      const mayBet = canAct && canUseSeat(actor.id);
       const owed = seat ? Math.max(0, target - seat.round) : 0;
       const toCall = canAct ? Math.min(owed, actor.chips) : 0;
-      const { min, max, canRaise } = legalWagers(canAct ? actor : null, live, target);
+      const { min, max, canRaise } = legalWagers(mayBet ? actor : null, live, target);
       const shortAllIn = canRaise && max < min;
 
       $('layout').classList.toggle('playing', Boolean(hand));
@@ -702,7 +739,7 @@
       });
 
       $('player-count').textContent = `${data.players.length} seated`;
-      $('player-panel').hidden = Boolean(hand);
+      $('player-panel').hidden = Boolean(hand || guestInvite);
       $('roster-hint').hidden = data.players.length === 0;
       renderSeats(live);
       if (!hand) {
@@ -710,18 +747,20 @@
         renderBlindSummary();
       }
 
-      $('start').hidden = Boolean(hand);
+      $('start').hidden = Boolean(hand || guestInvite);
       $('start').disabled = fundedPlayers < 2;
-      $('bet-controls').hidden = !hand;
+      $('bet-controls').hidden = !hand || Boolean(guestInvite && !mayBet);
+      $('round-controls').hidden = Boolean(guestInvite);
       if (canAct) $('actor-hint').textContent = `${actor.name} to act · ${owed ? `${chipCount(toCall)} to call` : 'Can check'}`;
       else if (hand) $('actor-hint').textContent = live.length === 1 ? `${live[0].name} is the last player in the hand.` : 'Betting is complete.';
+      else if (guestInvite) $('actor-hint').textContent = 'Waiting for the host to start a hand.';
       else $('actor-hint').textContent = fundedPlayers < 2 ? 'At least two players need chips to start.' : 'Ready to deal the next hand.';
 
       $('seat-action-title').textContent = actor?.name ?? '';
       $('seat-owed').textContent = owed ? `${chipCount(toCall)} to call` : 'Can check';
       for (const prefix of actionPrefixes) {
-        $(`${prefix}fold`).disabled = !canAct;
-        $(`${prefix}call`).disabled = !canAct;
+        $(`${prefix}fold`).disabled = !mayBet;
+        $(`${prefix}call`).disabled = !mayBet;
         $(`${prefix}call`).textContent = !owed ? 'Check' : `${toCall === actor.chips ? 'All-in call' : 'Call'} ${format(toCall)}`;
         $(`${prefix}amount-label`).textContent = target ? 'Raise to' : 'Bet amount';
         $(`${prefix}amount`).min = Math.min(min, max);
@@ -752,8 +791,9 @@
         $('last-result').textContent = data.lastHand.result;
       }
       $('undo').disabled = history.length === 0;
+      $('undo').hidden = Boolean(guestInvite);
       $('undo').title = history.length ? `Undo ${history.at(-1).label}` : '';
-      $('reset').hidden = !data.players.length && !data.handNumber;
+      $('reset').hidden = Boolean(guestInvite) || (!data.players.length && !data.handNumber);
     }
 
     function readName(input) {
@@ -900,15 +940,17 @@
       }
       if (button.dataset.select) {
         const id = Number(button.dataset.select);
-        if (!eligibleToAct(playerById(id))) return;
+        if (!eligibleToAct(playerById(id)) || !canUseSeat(id)) return;
         const sameSeatWasOpen = seatMenuAnchor === button;
         closeSeatActions();
         if (sameSeatWasOpen) return;
+        const changedSeat = selectedId !== id;
         selectedId = id;
         $('amount').value = '';
         $('seat-amount').value = '';
         save();
         render();
+        if (changedSeat) publishRoom('', true);
         seatMenuAnchor = $('table-scene').querySelector(`[data-select="${id}"]`);
         seatMenuAnchor.focus({ preventScroll: true });
         seatMenuAnchor.setAttribute('aria-expanded', 'true');
@@ -1003,7 +1045,7 @@
       (selectedId ? $('call') : $('next')).focus();
     });
 
-    function takeAction(action, raiseTo, fromSeat) {
+    function takeAction(action, raiseTo, fromSeat, fromGuest = false) {
       const actor = playerById(selectedId);
       const live = livePlayers();
       if (!eligibleToAct(actor) || live.length < 2) return;
@@ -1035,20 +1077,22 @@
       $('seat-amount').value = '';
       const message = moved ? `${actor.name} put ${chipCount(moved)} into the pot.` : `${actor.name} ${label === 'fold' ? 'folded' : 'checked'}.`;
       updated(`${message}${returned}`);
+      if (fromGuest) return true;
       const afterRound = $('next').disabled ? $('award') : $('next');
       if (fromSeat) {
         const nextSeat = scene.querySelector(`[data-select="${selectedId}"]`);
         (nextSeat ?? afterRound).focus({ preventScroll: true });
       } else if (selectedId === null || document.activeElement.disabled) (selectedId ? $('call') : afterRound).focus();
+      return true;
     }
 
     for (const prefix of actionPrefixes) {
       const fromSeat = Boolean(prefix);
-      $(`${prefix}fold`).addEventListener('click', () => takeAction('fold', undefined, fromSeat));
-      $(`${prefix}call`).addEventListener('click', () => takeAction('call', undefined, fromSeat));
+      $(`${prefix}fold`).addEventListener('click', () => requestAction('fold', undefined, fromSeat));
+      $(`${prefix}call`).addEventListener('click', () => requestAction('call', undefined, fromSeat));
       $(`${prefix}amount-form`).addEventListener('submit', event => {
         event.preventDefault();
-        takeAction('bet', $(`${prefix}amount`).valueAsNumber, fromSeat);
+        requestAction('bet', $(`${prefix}amount`).valueAsNumber, fromSeat);
       });
     }
 
@@ -1187,10 +1231,362 @@
       remember('reset table');
       data = emptyTable();
       selectedId = null;
+      if (liveRoom?.role === 'host') liveRoom.claims.clear();
       $('amount').value = '';
       $('reset-dialog').close();
       updated('Table reset.');
       $('player-name').focus();
+    });
+
+    function loadPeer() {
+      if (!peerLoader) {
+        peerLoader = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+          script.integrity = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
+          script.crossOrigin = 'anonymous';
+          script.onload = () => typeof window.Peer === 'function' ? resolve(window.Peer) : reject(new Error('Peer client unavailable'));
+          script.onerror = () => reject(new Error('Peer client unavailable'));
+          document.head.append(script);
+        }).catch(error => {
+          peerLoader = undefined;
+          throw error;
+        });
+      }
+      return peerLoader;
+    }
+
+    const peerOptions = { secure: true, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] } };
+
+    function showRoomPanel(show) {
+      $('live-room').hidden = !show;
+      $('live-toggle').setAttribute('aria-expanded', String(show));
+    }
+
+    function renderRoom() {
+      const room = liveRoom;
+      const isHost = room?.role === 'host';
+      const mine = guestInvite && playerById(room?.ownSeat);
+      $('create-room').hidden = Boolean(room || guestInvite);
+      $('host-tools').hidden = !isHost;
+      $('copy-room').disabled = !room?.ready;
+      $('claim-form').hidden = !guestInvite || !room?.synced || data.players.length === 0;
+      $('claim-button').disabled = Boolean(room?.pending);
+      $('leave-room').hidden = !guestInvite;
+      $('room-error').hidden = !room?.error;
+      $('room-error').textContent = room?.error ?? '';
+      $('live-toggle').textContent = isHost && room.ready ? `Live · ${room.guests.size} joined` : 'Live table';
+      if (guestInvite) {
+        $('save-status').textContent = room?.synced ? 'Live updates connected' : 'Waiting for live updates';
+        $('room-status').textContent = !room?.synced ? 'Connecting to the host. Keep the host’s table open.'
+          : mine ? `You’re seated as ${mine.name}. You can act when it’s your turn.`
+          : data.players.length ? 'Choose your name to take a seat, or watch the table here.' : 'Connected. Ask the host to add your name.';
+        const select = $('claim-seat');
+        const selected = select.value;
+        const options = data.players.map(player => {
+          const occupied = player.id !== room?.ownSeat && room?.occupied?.includes(player.id);
+          const option = new Option(`${player.name}${occupied ? ' · taken' : ''}`, String(player.id));
+          option.disabled = Boolean(occupied);
+          return option;
+        });
+        select.replaceChildren(new Option('Choose your name', ''), ...options, new Option('Watch only', '0'));
+        select.value = options.some(option => option.value === selected && !option.disabled) ? selected : String(mine?.id ?? '');
+      } else if (isHost) {
+        $('room-status').textContent = room.ready
+          ? `${room.guests.size} ${room.guests.size === 1 ? 'phone connected' : 'phones connected'}. Share the invite and keep this tab open.`
+          : 'Connecting your live table…';
+      } else {
+        $('room-status').textContent = 'Start a room, then share its link with your family.';
+      }
+    }
+
+    function canUseSeat(id) {
+      return !guestInvite || Boolean(id !== null && liveRoom?.synced && liveRoom.ownSeat === id && !liveRoom.pending);
+    }
+
+    function requestAction(action, amount, fromSeat) {
+      if (!guestInvite) {
+        takeAction(action, amount, fromSeat);
+        return;
+      }
+      if (canUseSeat(selectedId)) sendGuestRequest({ type: 'action', action, amount, version: liveRoom.version });
+    }
+
+    function rememberHost(room) {
+      try {
+        sessionStorage.setItem(hostSessionKey, JSON.stringify({ table: room.table, key: room.key, claims: Array.from(room.claims) }));
+      } catch { /* The room can still run until this tab closes. */ }
+    }
+
+    function sendRoomSnapshot(room, connection, token, notice = '') {
+      if (!connection.open) return;
+      connection.send({
+        type: 'table', version: room.version, data, selectedId, notice,
+        ownSeat: room.claims.get(token) ?? null, occupied: Array.from(room.claims.values())
+      });
+    }
+
+    function publishRoom(notice = '', changed = false) {
+      const room = liveRoom;
+      if (room?.role !== 'host') return;
+      if (changed) room.version += 1;
+      for (const [token, id] of room.claims) if (!playerById(id)) room.claims.delete(token);
+      rememberHost(room);
+      for (const [connection, token] of room.guests) sendRoomSnapshot(room, connection, token, notice);
+      renderRoom();
+    }
+
+    function acceptPhone(room, connection) {
+      const timeout = setTimeout(() => {
+        if (!room.guests.has(connection)) connection.close();
+      }, 8000);
+      function disconnect() {
+        clearTimeout(timeout);
+        if (room.guests.delete(connection) && liveRoom === room) renderRoom();
+      }
+      connection.on('close', disconnect);
+      connection.on('error', disconnect);
+      connection.on('data', message => {
+        if (liveRoom !== room || !message || typeof message !== 'object') return;
+        let token = room.guests.get(connection);
+        if (!token) {
+          if (message.type !== 'join' || message.key !== room.key || !uuid.test(message.token ?? '') || room.guests.size >= 20) {
+            connection.close();
+            return;
+          }
+          token = message.token;
+          for (const [other, guestToken] of room.guests) if (guestToken === token) other.close();
+          room.guests.set(connection, token);
+          clearTimeout(timeout);
+          sendRoomSnapshot(room, connection, token);
+          renderRoom();
+          return;
+        }
+        if (message.type === 'ping') {
+          connection.send({ type: 'pong' });
+          return;
+        }
+        if (message.type === 'release') {
+          room.claims.delete(token);
+          publishRoom();
+          return;
+        }
+        if (message.type === 'claim') {
+          const id = message.id;
+          const occupied = Array.from(room.claims).some(([other, seat]) => other !== token && seat === id);
+          if (id === 0) room.claims.delete(token);
+          else if (Number.isInteger(id) && playerById(id) && !occupied) room.claims.set(token, id);
+          else connection.send({ type: 'notice', text: 'That seat is taken. Choose another name.' });
+          publishRoom();
+          return;
+        }
+        if (message.type === 'action') {
+          const action = message.action;
+          const turn = selectedId !== null && room.claims.get(token) === selectedId && message.version === room.version;
+          if (!turn || !['bet', 'call', 'fold'].includes(action) || !takeAction(action, message.amount, false, true)) {
+            connection.send({ type: 'notice', text: 'The table changed or that action is unavailable. Try again on your turn.' });
+            sendRoomSnapshot(room, connection, token);
+          }
+        }
+      });
+    }
+
+    async function startHost(savedRoom = {}) {
+      if (liveRoom || guestInvite) return;
+      const room = {
+        role: 'host', table: savedRoom.table ?? crypto.randomUUID(), key: savedRoom.key ?? crypto.randomUUID(),
+        guests: new Map(), claims: new Map(savedRoom.claims), version: 0, ready: false
+      };
+      liveRoom = room;
+      const invite = new URL(location.protocol === 'file:' ? 'https://satellaemilia.github.io/emilia-poker/' : location.href);
+      invite.hash = new URLSearchParams({ table: room.table, key: room.key }).toString();
+      $('room-link').value = invite.href;
+      renderRoom();
+      try {
+        const Peer = await loadPeer();
+        if (liveRoom !== room) return;
+        const peer = room.peer = new Peer(room.table, peerOptions);
+        peer.on('open', () => {
+          if (liveRoom !== room) return;
+          room.ready = true;
+          room.error = '';
+          rememberHost(room);
+          renderRoom();
+        });
+        peer.on('connection', connection => acceptPhone(room, connection));
+        peer.on('disconnected', () => {
+          if (liveRoom !== room) return;
+          room.ready = false;
+          renderRoom();
+          setTimeout(() => {
+            if (liveRoom === room && peer.disconnected && !peer.destroyed) peer.reconnect();
+          }, 1500);
+        });
+        peer.on('error', error => {
+          if (liveRoom !== room) return;
+          room.error = error.type === 'unavailable-id' ? 'This table is already open in another tab.' : 'The live connection is unavailable. End the room and try again.';
+          renderRoom();
+        });
+      } catch {
+        room.error = 'Live play could not load. Check your connection, then end the room and try again.';
+        renderRoom();
+      }
+    }
+
+    function validRoomTable(table) {
+      if (!Array.isArray(table?.players) || table.players.length > 500) return false;
+      const whole = value => Number.isSafeInteger(value) && value >= 0;
+      const fraction = value => typeof value === 'number' && value >= 0 && value <= 1;
+      if (!whole(table.handNumber) || (table.lastHand && (!whole(table.lastHand.number) || typeof table.lastHand.result !== 'string'))) return false;
+      if (!table.players.every(player => player && whole(player.id) && whole(player.chips) && typeof player.name === 'string'
+        && player.name.trim().length > 0 && player.name.length <= 32
+        && (!player.seat || (typeof player.seat === 'string' && /^(?:(?:far|near)-[1-9][0-9]{0,2}|left|right)$/.test(player.seat)))
+        && (!player.position || (fraction(player.position.x) && fraction(player.position.y) && whole(player.position.order))))) return false;
+      const hand = table.hand;
+      if (!hand) return hand === null;
+      return whole(hand.round) && hand.round < streets.length && hand.seats && typeof hand.seats === 'object'
+        && Object.values(hand.seats).every(seat => seat && whole(seat.round) && whole(seat.total))
+        && (!hand.order || (Array.isArray(hand.order) && hand.order.every(whole) && whole(hand.raiseSize) && whole(hand.bigBlind)));
+    }
+
+    function connectGuest(room) {
+      if (liveRoom !== room || !room.peer.open || room.connection) return;
+      const connection = room.peer.connect(guestInvite.table, { reliable: true, serialization: 'json' });
+      if (!connection) return;
+      room.connection = connection;
+      room.heard = Date.now();
+      function disconnected() {
+        if (room.connection !== connection) return;
+        room.connection = null;
+        room.synced = false;
+        room.pending = false;
+        room.error = 'Waiting to reconnect. Check that the host’s table is still open.';
+        render();
+        renderRoom();
+      }
+      room.dropConnection = disconnected;
+      connection.on('open', () => connection.send({ type: 'join', key: guestInvite.key, token: room.token }));
+      connection.on('close', disconnected);
+      connection.on('error', disconnected);
+      connection.on('data', message => {
+        if (room.connection !== connection || !message || typeof message !== 'object') return;
+        room.heard = Date.now();
+        if (message.type === 'notice' && typeof message.text === 'string') {
+          room.error = message.text;
+          room.pending = false;
+          render();
+          renderRoom();
+        }
+        if (message.type !== 'table' || !validRoomTable(message.data) || !Number.isSafeInteger(message.version)) return;
+        const ownSeat = Number.isSafeInteger(message.ownSeat) ? message.ownSeat : null;
+        const changed = !room.synced || room.version !== message.version || room.ownSeat !== ownSeat;
+        const wasPending = room.pending;
+        if (!room.synced) room.error = '';
+        room.synced = true;
+        room.pending = false;
+        room.version = message.version;
+        room.ownSeat = ownSeat;
+        room.occupied = Array.isArray(message.occupied) ? message.occupied.filter(Number.isSafeInteger) : [];
+        data = message.data;
+        selectedId = Number.isSafeInteger(message.selectedId) ? message.selectedId : null;
+        if (changed) {
+          $('amount').value = '';
+          $('seat-amount').value = '';
+        }
+        if (changed || wasPending) render();
+        renderRoom();
+        if (typeof message.notice === 'string') $('status').textContent = message.notice;
+      });
+    }
+
+    async function startGuest() {
+      const key = `emilia-poker-guest-${guestInvite.table}`;
+      let token = crypto.randomUUID();
+      try {
+        const known = localStorage.getItem(key);
+        if (uuid.test(known ?? '')) token = known;
+        else localStorage.setItem(key, token);
+      } catch { /* A temporary guest token still works. */ }
+      const room = { role: 'guest', token, ownSeat: null, synced: false };
+      liveRoom = room;
+      showRoomPanel(true);
+      renderRoom();
+      try {
+        const Peer = await loadPeer();
+        const peer = room.peer = new Peer(peerOptions);
+        peer.on('open', () => connectGuest(room));
+        peer.on('error', error => {
+          if (error.type !== 'peer-unavailable') room.error = 'Could not reach the live table. Check your connection.';
+          else room.error = 'The host’s table is unavailable. Ask the host to keep it open.';
+          renderRoom();
+        });
+        room.poll = setInterval(() => {
+          if (peer.destroyed) return;
+          if (peer.disconnected) peer.reconnect();
+          const connection = room.connection;
+          if (!connection) connectGuest(room);
+          else if (Date.now() - room.heard > (room.synced ? 15000 : 10000)) {
+            room.dropConnection();
+            connection.close();
+          } else if (connection.open) {
+            connection.send({ type: 'ping' });
+            if (room.pending && Date.now() - room.sentAt > 9000) {
+              room.pending = false;
+              room.error = 'The host hasn’t confirmed that request yet. Try again.';
+              render();
+              renderRoom();
+            }
+          }
+        }, 3500);
+      } catch {
+        room.error = 'Live play could not load. Check your connection and reload this link.';
+        renderRoom();
+      }
+    }
+
+    function sendGuestRequest(message) {
+      const room = liveRoom;
+      if (!room?.synced || !room.connection?.open || room.pending) return;
+      room.error = '';
+      room.pending = true;
+      room.sentAt = Date.now();
+      room.connection.send(message);
+      render();
+      renderRoom();
+    }
+
+    $('live-toggle').addEventListener('click', () => showRoomPanel($('live-room').hidden));
+    $('create-room').addEventListener('click', () => startHost());
+    $('copy-room').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($('room-link').value);
+        $('status').textContent = 'Invite link copied.';
+        $('room-status').textContent = 'Invite copied. Send it to your family and keep this tab open.';
+      } catch {
+        $('room-link').focus();
+        $('room-link').select();
+        $('room-status').textContent = 'Copy the selected invite link and send it to your family.';
+      }
+    });
+    $('end-room').addEventListener('click', () => {
+      const room = liveRoom;
+      if (room?.role !== 'host') return;
+      liveRoom = null;
+      room.peer?.destroy();
+      try { sessionStorage.removeItem(hostSessionKey); } catch { /* No stored host session. */ }
+      renderRoom();
+    });
+    $('claim-form').addEventListener('submit', event => {
+      event.preventDefault();
+      sendGuestRequest({ type: 'claim', id: Number($('claim-seat').value) });
+    });
+    $('leave-room').addEventListener('click', () => {
+      const connection = liveRoom?.connection;
+      if (connection?.open) connection.send({ type: 'release' });
+      const url = new URL(location.href);
+      url.hash = '';
+      window.history.replaceState(null, '', url.href);
+      location.reload();
     });
 
     const suitNames = { '♠': 'spades', '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs' };
@@ -1227,6 +1623,13 @@
     }
     render();
     save();
+    if (guestInvite) startGuest();
+    else {
+      try {
+        const host = JSON.parse(sessionStorage.getItem(hostSessionKey));
+        if (host && uuid.test(host.table) && uuid.test(host.key) && Array.isArray(host.claims)) startHost(host);
+      } catch { /* A fresh table can still start a room. */ }
+    }
   </script>
 </body>
 </html>
