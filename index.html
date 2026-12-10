@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Emilia Poker</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #20291e;
+      --panel: #2a3527;
+      --panel-deep: #232e22;
+      --border: #485341;
+      --text: #e8dcc7;
+      --muted: #b4bda8;
+      --sage: #8b9d83;
+      --gold: #d4b895;
+      --gold-deep: #c08e3a;
+      --clay: #e3a289;
+      --ink: #29271d;
+      --serif: 'Adobe Caslon Pro', Georgia, 'Times New Roman', serif;
+      --sans: 'Epilogue', 'Trebuchet MS', system-ui, sans-serif;
+      font-family: var(--sans);
+      font-size: 16px;
+      background: var(--background);
+      color: var(--text);
+      font-synthesis: none;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-width: 300px; background: radial-gradient(ellipse at 36% 2%, #303b29, transparent 57%); }
+    button, input { font: inherit; }
+    button, input, summary { -webkit-tap-highlight-color: transparent; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .44; }
+    button, input, summary { outline-offset: 4px; }
+    :focus-visible { outline: 2px solid var(--gold); }
+    h1, h2, p { margin: 0; }
+    h1, h2 { font-family: var(--serif); font-weight: 400; }
+    [hidden] { display: none !important; }
+    .wrap { width: min(100% - 64px, 1160px); margin-inline: auto; }
+    .numbers { font-variant-numeric: tabular-nums; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 78px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--gold); color: var(--ink); }
+    .brand-mark::before { content: ''; width: 15px; height: 15px; background: currentColor; transform: rotate(45deg); border-radius: 3px; }
+    .brand-mark::after { content: ''; position: absolute; inset: 6px; border: 1px solid #67573f80; border-radius: 9px; }
+    .brand-name { display: block; font-family: var(--serif); font-size: 22px; line-height: 1.1; }
+    .brand-note { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+    .header-actions { display: flex; align-items: center; gap: 12px; }
+    .rankings-narrow { display: none; }
+
+    .button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 43px; border: 1px solid var(--border); border-radius: 13px; padding: 9px 15px; color: var(--text); background: #333f30; font-weight: 700; font-size: .9rem; line-height: 1.25; text-align: center; transition: background .32s ease, border-color .32s ease; }
+    .button:not(:disabled):hover { background: #414f3b; border-color: var(--sage); }
+    .primary { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+    .primary:not(:disabled):hover { background: #e8cda8; border-color: #e8cda8; }
+    .subtle { background: transparent; }
+    .fold, .danger { color: var(--clay); }
+    .text-button { border: 0; background: transparent; padding: 7px 2px; color: var(--muted); font-size: .83rem; text-decoration: underline; text-underline-offset: 3px; }
+    .text-button:hover { color: var(--text); }
+
+    .hero { padding: 35px 0 26px; }
+    .hero h1 { font-size: clamp(2.65rem, 5.4vw, 4.4rem); line-height: 1; letter-spacing: -.065em; }
+    .hero p { margin-top: 12px; color: var(--muted); line-height: 1.45; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.93fr) minmax(300px, 1fr); align-items: start; gap: 22px; }
+    .layout.playing { grid-template-columns: minmax(0, 1fr); }
+    .panel { min-width: 0; border: 1px solid var(--border); border-radius: 26px; background: var(--panel); box-shadow: 0 12px 32px #151c1538; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+    .panel-head h2 { font-size: 1.57rem; letter-spacing: -.025em; }
+    .table-panel { padding: 21px 23px 17px; }
+    .table-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #57604a; border-radius: 99px; padding: 6px 10px; color: var(--muted); font-size: .76rem; font-weight: 700; white-space: nowrap; }
+    #pot-summary { color: var(--gold); }
+    .badge.live { color: var(--gold); }
+    .badge.live::before, .saved::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--sage); flex: 0 0 auto; }
+    .table-scene { display: grid; place-items: center; position: relative; min-height: 282px; max-width: 800px; margin: 13px auto 10px; padding: 18px 13px 22px; isolation: isolate; }
+    .table-scene.has-seats { min-height: 0; margin-block: 17px 14px; padding: 0 0 3px; }
+    .felt { display: grid; place-items: center; position: relative; width: min(96%, 552px); height: 234px; border: 9px solid #394533; border-radius: 50% / 49%; background: radial-gradient(ellipse at 47% 30%, #506249 1%, #3e503c 52%, #344735 88%); box-shadow: 0 0 0 1px #697458, 0 0 0 5px #293427, 0 3px 0 6px #56604d, 0 18px 28px 3px #172219a8, inset 0 0 0 1px #89927788, inset 0 5px 28px #253724c0; }
+    .playing .felt { width: min(94%, 680px); }
+    .felt::before { content: ''; position: absolute; inset: 1px; border-radius: inherit; background-image: var(--felt-grain); opacity: .18; pointer-events: none; }
+    .felt::after { content: ''; position: absolute; inset: 14px 18px; border: 1px dashed #a6af8980; border-radius: inherit; pointer-events: none; }
+    .felt-diamond { position: absolute; top: calc(50% - 13px); width: 26px; height: 26px; border: 1px solid #aab38d5b; transform: rotate(45deg); border-radius: 6px; }
+    .felt-diamond::after { content: ''; position: absolute; inset: 6px; border-radius: 2px; background: #aab38d31; }
+    .felt-diamond.left { left: 16%; }
+    .felt-diamond.right { right: 16%; }
+    .pot-display { position: relative; z-index: 1; display: grid; justify-items: center; text-align: center; width: 63%; color: var(--text); }
+    .pot-label { margin-top: 8px; color: var(--gold); font-size: .69rem; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; }
+    .pot-value { font-family: var(--serif); font-size: clamp(2.7rem, 5.3vw, 4.45rem); line-height: .99; letter-spacing: -.06em; white-space: nowrap; }
+    .pot-value.long { font-size: clamp(1.28rem, 3.15vw, 2.72rem); }
+    .pot-unit { margin-top: 6px; color: #c9d0b9; font-size: .8rem; }
+    .chip-art { display: block; position: relative; width: 55px; height: 35px; }
+    .chip-art::before, .chip-art::after { content: ''; position: absolute; display: block; width: 33px; height: 27px; border-radius: 50%; background: radial-gradient(ellipse, var(--chip-color) 0 37%, transparent 40% 56%, var(--chip-color) 59% 64%, transparent 66%), repeating-conic-gradient(from 10deg, var(--chip-color) 0 39deg, #e1c6a6 39deg 60deg); border: 1px solid var(--chip-edge); box-shadow: 0 3px 0 var(--chip-edge), 0 5px 4px #211b1870; }
+    .chip-art::before { --chip-color: #b56b49; --chip-edge: #75402f; left: 2px; top: 6px; transform: rotate(-16deg); }
+    .chip-art::after { --chip-color: #c08e3a; --chip-edge: #815728; right: 1px; top: 0; transform: rotate(18deg); }
+
+    .table-middle { display: grid; place-items: center; position: relative; width: 100%; }
+    .seat-row { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: min(100%, 500px); padding: 0; margin: 0; list-style: none; }
+    #far-seats { margin-bottom: -13px; }
+    #near-seats { margin-top: -13px; }
+    .side-seat { position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); width: min(20%, 158px); }
+    .side-seat .seat-card { grid-template-columns: minmax(0, 1fr); }
+    .side-seat .avatar { display: none; }
+    #left-seat { left: 0; }
+    #right-seat { right: 0; }
+    .seat-slot { display: flex; position: relative; min-width: 0; min-height: 52px; border-radius: 14px; }
+    .playing .seat-row .seat-slot { min-height: 65px; }
+    .free-seats { position: absolute; z-index: 3; inset: 0; pointer-events: none; }
+    .free-seat { position: absolute; width: min(32%, 162px); left: calc(100% * var(--seat-x)); top: calc(100% * var(--seat-y)); transform: translate(calc(-100% * var(--seat-x)), calc(-100% * var(--seat-y))); pointer-events: auto; }
+    .seat-card { display: grid; grid-template-columns: 27px minmax(0, 1fr); gap: 7px; align-items: center; width: 100%; min-height: 49px; padding: 7px 29px 7px 7px; border: 1px solid #708067; border-radius: 14px; background: #303d2e; color: var(--text); text-align: left; box-shadow: 0 4px 9px #1822188f; transition: background .32s ease, border-color .32s ease; }
+    button.seat-card:hover { border-color: var(--sage); background: #45533d; }
+    .seat-card[aria-pressed='true'], .seat-card[aria-pressed='true']:hover { border-color: var(--gold); background: #4a523b; }
+    .seat-card.folded { border-color: #53604f; background: var(--panel-deep); color: var(--muted); }
+    .avatar { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 9px; background: #576650; color: #e8dcc7; font-family: var(--serif); font-size: .9rem; }
+    .seat-row li:nth-child(3n + 2) .avatar { background: #745741; }
+    .seat-row li:nth-child(3n + 3) .avatar { background: #626338; }
+    .seat-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .84rem; font-weight: 700; }
+    .seat-stack, .seat-status { display: block; margin-top: 2px; color: var(--muted); font-size: .68rem; overflow-wrap: anywhere; }
+    .seat-status { color: var(--gold); }
+    .folded .seat-status { color: var(--muted); }
+    .seat-action-label { display: block; margin-top: 3px; color: var(--gold); font-size: .68rem; font-weight: 700; }
+    .seat-grip { position: absolute; top: 5px; right: 3px; display: grid; place-items: center; width: 25px; height: calc(100% - 10px); min-height: 29px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: grab; touch-action: none; }
+    .seat-grip::before { content: ''; width: 10px; height: 15px; background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 / 5px 5px; }
+    .seat-grip:hover { background: #8b9d832b; color: var(--gold); }
+    .dragging { user-select: none; }
+    .dragging .seat-grip { cursor: grabbing; }
+    .seat-slot.drag-source { opacity: .3; }
+    .free-seat.drag-preview { z-index: 1; pointer-events: none; }
+    .drag-preview .seat-card { border-color: var(--gold); box-shadow: 0 7px 20px #141b15a8; }
+    .seat-help { margin: 2px 0 9px; text-align: center; }
+
+    .table-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); padding: 13px 0 12px; margin: 0; }
+    .table-stats div { padding: 2px 13px; border-left: 1px solid var(--border); min-width: 0; }
+    .table-stats div:first-child { border-left: 0; padding-left: 0; }
+    .table-stats dt { color: var(--muted); font-size: .73rem; }
+    .table-stats dd { margin: 4px 0 0; font-size: 1.08rem; font-weight: 700; overflow-wrap: anywhere; }
+    .streets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; list-style: none; margin: 3px 0 0; padding: 5px; border-radius: 15px; background: var(--panel-deep); }
+    .streets li { border-radius: 10px; padding: 7px 2px; text-align: center; color: var(--muted); font-size: .76rem; }
+    .streets .current { color: var(--gold); background: #48533d; font-weight: 700; }
+    .streets .past { color: var(--text); }
+
+    .table-play { margin: 0 0 13px; padding: 13px 15px; border: 1px solid var(--border); border-radius: 17px; background: var(--panel-deep); }
+    .playing .table-play, .playing .table-stats, .playing .streets { max-width: 800px; margin-inline: auto; }
+    .table-play .panel-head h2 { font-size: 1.23rem; }
+    .player-panel { padding: 20px 22px; }
+    .bet-head { flex-wrap: wrap; }
+    .bet-head > div { display: grid; min-width: 0; gap: 5px; overflow-wrap: anywhere; }
+    .hint { color: var(--muted); font-size: .87rem; line-height: 1.48; }
+    .bet-controls { display: grid; gap: 13px; margin-top: 16px; }
+    .action-row { display: grid; grid-template-columns: 1fr 1fr minmax(145px, 1.6fr); gap: 9px; align-items: end; }
+    .amount-form { display: grid; grid-template-columns: minmax(70px, 1fr) auto; align-items: end; gap: 7px; }
+    label.field { display: grid; gap: 6px; min-width: 0; color: var(--muted); font-size: .8rem; }
+    input[type='text'], input[type='number'] { min-width: 0; min-height: 43px; width: 100%; border: 1px solid #5c6854; border-radius: 12px; padding: 9px 11px; background: var(--panel-deep); color: var(--text); }
+    input::placeholder { color: #a0aa95; }
+    input:disabled { opacity: .44; }
+    .round-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px; padding-top: 12px; border-top: 1px solid var(--border); }
+    #award { margin-left: auto; }
+    .action-note { margin-top: -4px; }
+
+    .seat-menu { position: fixed; inset: auto; width: min(310px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: 0; padding: 13px; overflow: auto; border: 1px solid var(--sage); border-radius: 16px; background: var(--panel-deep); color: var(--text); box-shadow: 0 10px 26px #141b15c4; }
+    .seat-menu .panel-head { align-items: flex-start; margin-bottom: 10px; }
+    .seat-menu .panel-head h2 { font-size: 1.12rem; overflow-wrap: anywhere; }
+    .seat-menu .text-button { flex: 0 0 auto; padding: 3px 0; }
+    .seat-menu .action-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .seat-menu .amount-form { grid-column: 1 / -1; }
+
+    .hand-rankings { position: fixed; inset: 70px max(32px, calc((100% - 1160px) / 2)) auto auto; width: min(425px, calc(100% - 28px)); max-height: calc(100dvh - 84px); margin: 0; overflow: auto; padding: 16px 17px; border: 1px solid var(--sage); border-radius: 19px; background: var(--panel-deep); color: var(--text); box-shadow: 0 14px 32px #141b15c4; }
+    .hand-rankings .panel-head { align-items: start; margin-bottom: 9px; }
+    .hand-rankings .panel-head h2 { font-size: 1.47rem; }
+    .hand-rankings .text-button { flex-shrink: 0; padding: 3px 0; }
+    .ranked-hands { margin: 0; padding-inline-start: 24px; font-variant-numeric: tabular-nums; }
+    .ranked-hands li { padding: 5px 0 6px 3px; border-top: 1px solid var(--border); }
+    .ranked-hands li::marker { color: var(--gold); font-weight: 700; font-size: .78rem; }
+    .ranked-hands strong { display: block; font-size: .87rem; }
+    .ranked-hands .hint { display: block; margin-top: 2px; font-size: .78rem; }
+    .hand-rank-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-block: 2px; }
+    .card-example { display: flex; align-items: center; gap: 3px; }
+    .example-card { display: grid; justify-items: center; align-content: center; width: 23px; height: 33px; padding-block: 2px; border: 1px solid #b9a789; border-radius: 4px; background: var(--text); color: var(--ink); font-size: .65rem; font-weight: 700; line-height: 1; }
+    .example-card.red { color: #922f2d; }
+    .example-card .suit { margin-top: 1px; font-size: .74rem; font-family: 'Segoe UI Symbol', var(--sans); }
+
+    .add-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .67fr); gap: 11px; margin-top: 16px; }
+    .add-form button { grid-column: 1 / -1; }
+    .roster-hint { margin-top: 12px; }
+    .blinds-form { display: grid; gap: 9px; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--border); }
+    .blinds-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+
+    .last-hand { display: grid; grid-template-columns: 1fr 2fr; gap: 11px; max-width: 800px; margin: 13px auto 0; padding: 12px 15px; border: 1px solid var(--border); border-radius: 16px; color: var(--muted); font-size: .85rem; align-items: start; }
+    .last-hand strong { color: var(--gold); }
+    .last-hand p { text-align: right; overflow-wrap: anywhere; line-height: 1.5; }
+    .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 2px 23px; color: var(--muted); }
+    .saved { display: flex; align-items: center; gap: 7px; font-size: .76rem; }
+
+    dialog { width: min(100% - 28px, 525px); max-height: calc(100% - 28px); overflow: auto; padding: 23px; border: 1px solid #66725a; border-radius: 23px; background: var(--panel); color: var(--text); box-shadow: 0 20px 60px #141b15b0; }
+    dialog::backdrop { background: #141b15c0; }
+    dialog h2 { margin-bottom: 8px; font-size: 1.85rem; letter-spacing: -.035em; }
+    .dialog-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 9px; margin-top: 17px; }
+    .dialog-actions .danger { margin-right: auto; }
+    .edit-fields { display: grid; gap: 12px; margin-top: 14px; }
+    .pot-choices { display: grid; gap: 12px; margin-top: 15px; }
+    .pot-choices fieldset { min-width: 0; margin: 0; padding: 9px 11px 11px; border: 1px solid #56634d; border-radius: 15px; }
+    .pot-choices legend { padding: 0 6px; color: var(--gold); font-weight: 700; font-size: .93rem; }
+    .winner-choice { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 5px 7px; border-radius: 9px; cursor: pointer; overflow-wrap: anywhere; }
+    .winner-choice:hover, .winner-choice:has(input:checked) { background: #414c37; }
+    .winner-choice input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; accent-color: var(--gold); }
+    .payout-preview { display: grid; gap: 5px; margin-top: 13px; }
+
+    @media (max-width: 840px) {
+      .wrap { width: min(100% - 42px, 700px); }
+      .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .layout .player-panel { grid-row: 1; }
+      .hand-rankings { right: max(21px, calc((100% - 700px) / 2)); }
+    }
+
+    @media (max-width: 495px) {
+      .wrap { width: calc(100% - 28px); }
+      .topbar { min-height: 65px; }
+      .brand { gap: 8px; }
+      .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+      .brand-name { font-size: 1.16rem; }
+      .brand-note { font-size: 9px; }
+      .header-actions { gap: 6px; }
+      .header-actions .button { min-height: 38px; padding-inline: 8px; }
+      .rankings-wide { display: none; }
+      .rankings-narrow { display: inline; }
+      .hand-rankings { top: 58px; right: 14px; max-height: calc(100dvh - 72px); }
+      .hero { padding: 25px 0 19px; }
+      .hero p { font-size: .87rem; margin-top: 8px; }
+      .table-panel, .player-panel { padding: 16px 15px; border-radius: 21px; }
+      .table-scene { min-height: 193px; margin: 8px 0 5px; padding: 14px 0 18px; }
+      .felt, .playing .felt { width: calc(100% - 13px); height: 161px; border-width: 6px; }
+      .felt::after { inset: 10px 13px; }
+      .felt-diamond { width: 17px; height: 17px; top: calc(50% - 8px); border-radius: 4px; }
+      .felt-diamond::after { inset: 4px; }
+      .felt-diamond.left { left: 13%; }
+      .felt-diamond.right { right: 13%; }
+      .table-stats div { padding-inline: 9px; }
+      .table-stats dd { font-size: .95rem; }
+      .layout:not(.playing) .streets { display: none; }
+      .seat-row { gap: 4px; }
+      .side-seat { width: min(25%, 96px); }
+      .seat-card { grid-template-columns: minmax(0, 1fr); padding-right: 21px; }
+      .seat-card .avatar { display: none; }
+      .seat-grip { right: 2px; width: 19px; }
+      .table-play { padding: 11px; }
+      .action-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .amount-form { grid-column: 1 / -1; }
+      .round-controls .button { flex: 1 1 auto; padding-inline: 9px; }
+    }
+
+    @media (max-width: 360px) {
+      .topbar { gap: 6px; }
+      .brand-mark { width: 30px; height: 30px; }
+      .brand-mark::before { width: 12px; height: 12px; }
+      .brand-mark::after { inset: 4px; }
+      .brand-name { font-size: 1rem; }
+      .header-actions .button { font-size: .8rem; }
+      .hand-rankings { padding-inline: 11px; }
+      .example-card { width: 20px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="topbar wrap">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div><span class="brand-name">Emilia Poker</span><span class="brand-note">Poker chip tracker</span></div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="button subtle" id="undo">Undo</button>
+      <button type="button" class="button" id="open-rankings" popovertarget="hand-rankings" aria-haspopup="dialog" aria-label="Hand rankings">
+        <span class="rankings-wide">Hand rankings</span><span class="rankings-narrow">Rankings</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="hand-rankings" id="hand-rankings" popover role="dialog" aria-labelledby="rankings-title">
+    <div class="panel-head">
+      <div><h2 id="rankings-title">Hand rankings</h2><p class="hint">Strongest to weakest</p></div>
+      <button class="text-button" id="close-rankings" type="button" popovertarget="hand-rankings" popovertargetaction="hide" autofocus>Close</button>
+    </div>
+    <ol class="ranked-hands">
+      <li><div class="hand-rank-row"><div><strong>Royal flush</strong><span class="hint">10 through ace of the same suit.</span></div><div class="card-example" role="img" data-cards="A♥ K♥ Q♥ J♥ 10♥"></div></div></li>
+      <li><div class="hand-rank-row"><div><strong>Straight flush</strong><span class="hint">Five in a row of the same suit.</span></div><div class="card-example" role="img" data-cards="9♠ 8♠ 7♠ 6♠ 5♠"></div></div></li>
+      <li><div class="hand-rank-row"><div><strong>Four of a kind</strong><span class="hint">Four cards of the same rank.</span></div><div class="card-example" role="img" data-cards="Q♠ Q♥ Q♣ Q♦ 3♣"></div></div></li>
+      <li><div class="hand-rank-row"><div><strong>Full house</strong><span class="hint">Three of a kind plus a pair.</span></div><div class="card-example" role="img" data-cards="K♠ K♥ K♦ 7♣ 7♥"></div></div></li>
+      <li><div class="hand-rank-row"><div><strong>Flush</strong><span class="hint">Five cards of the same suit.</span></div><div class="card-example" role="img" data-cards="A♦ J♦ 8♦ 5♦ 2♦"></div></div></li>
+      <li><div class="hand-rank-row"><div><strong>Straight</strong><span class="hint">Five in a row. An ace can be high or low.</span></div><div class="card-example" role="img" data-cards="9♣ 8♦ 7♠ 6♥ 5♣"></div></div></li>
+      <li><div class="hand-rank-row"><div><strong>Three of a kind</strong><span class="hint">Three cards of the same rank.</span></div><div class="card-example" role="img" data-cards="7♠ 7♥ 7♦ K♣ 2♥"></div></div></li>
+      <li><div class="hand-rank-row"><div><strong>Two pair</strong><span class="hint">A pair each of two different ranks.</span></div><div class="card-example" role="img" data-cards="J♠ J♦ 4♣ 4♥ 8♠"></div></div></li>
+      <li><div class="hand-rank-row"><div><strong>One pair</strong><span class="hint">Two cards of the same rank.</span></div><div class="card-example" role="img" data-cards="10♠ 10♥ A♦ 6♣ 3♠"></div></div></li>
+      <li><div class="hand-rank-row"><div><strong>High card</strong><span class="hint">The highest card when no other hand applies.</span></div><div class="card-example" role="img" data-cards="A♣ J♥ 8♠ 5♦ 3♣"></div></div></li>
+    </ol>
+  </section>
+
+  <main class="wrap">
+    <div class="hero">
+      <h1>Poker table</h1>
+      <p>Deal your own cards and track everyone’s chips here.</p>
+    </div>
+
+    <div class="layout" id="layout">
+      <section class="panel table-panel" aria-labelledby="table-title">
+        <div class="panel-head"><h2 id="table-title">The table</h2><div class="table-badges"><span class="badge numbers" id="pot-summary" hidden></span><span class="badge" id="hand-badge"></span></div></div>
+        <div class="table-scene" id="table-scene">
+          <ul class="seat-row" id="far-seats" aria-label="Far side of the table" hidden></ul>
+          <div class="table-middle">
+            <div class="felt">
+              <span class="felt-diamond left" aria-hidden="true"></span><span class="felt-diamond right" aria-hidden="true"></span>
+              <div class="pot-display">
+                <span class="chip-art" aria-hidden="true"></span>
+                <span class="pot-label">Total pot</span>
+                <strong class="pot-value numbers" id="pot">0</strong>
+                <span class="pot-unit">chips</span>
+              </div>
+            </div>
+            <div class="side-seat" id="left-seat" hidden></div>
+            <div class="side-seat" id="right-seat" hidden></div>
+          </div>
+          <ul class="seat-row" id="near-seats" aria-label="Near side of the table" hidden></ul>
+          <div class="free-seats" id="free-seats" aria-label="Moved players"></div>
+        </div>
+        <p class="hint seat-help" id="seat-help" hidden>Drag a player’s dotted handle to place them anywhere on the table.</p>
+        <section class="seat-menu" id="seat-actions" popover role="dialog" aria-labelledby="seat-action-title">
+          <div class="panel-head">
+            <div><h2 id="seat-action-title"></h2><p class="hint" id="seat-owed"></p></div>
+            <button class="text-button" id="close-seat-actions" type="button" popovertarget="seat-actions" popovertargetaction="hide">Close</button>
+          </div>
+          <div class="action-row">
+            <button class="button fold" type="button" id="seat-fold">Fold</button>
+            <button class="button numbers" type="button" id="seat-call">Check</button>
+            <form class="amount-form" id="seat-amount-form">
+              <label class="field" for="seat-amount"><span id="seat-amount-label">Bet amount</span><input type="number" id="seat-amount" min="1" step="1" inputmode="numeric" placeholder="Chips" required></label>
+              <button class="button primary" id="seat-bet" type="submit">Bet</button>
+            </form>
+          </div>
+        </section>
+        <section class="table-play" aria-labelledby="bet-title">
+          <div class="panel-head bet-head">
+            <div><h2 id="bet-title">Betting controls</h2><p class="hint" id="actor-hint"></p></div>
+            <button class="button primary" type="button" id="start">Start hand</button>
+          </div>
+          <div class="bet-controls" id="bet-controls" hidden>
+            <div class="action-row">
+              <button class="button fold" type="button" id="fold">Fold</button>
+              <button class="button numbers" type="button" id="call">Check</button>
+              <form class="amount-form" id="amount-form">
+                <label class="field" for="amount"><span id="amount-label">Bet amount</span><input type="number" id="amount" min="1" step="1" inputmode="numeric" placeholder="Chips" required></label>
+                <button class="button primary" id="bet" type="submit">Bet</button>
+              </form>
+            </div>
+            <div class="round-controls">
+              <button class="button subtle" type="button" id="next">Next round</button>
+              <button class="button primary" type="button" id="award">Select winners</button>
+            </div>
+            <p class="hint action-note" id="round-note" hidden></p>
+          </div>
+        </section>
+        <dl class="table-stats numbers">
+          <div><dt>Current bet</dt><dd id="current-bet">0</dd></div>
+          <div><dt>In the hand</dt><dd id="in-hand">0</dd></div>
+          <div><dt>Chips in play</dt><dd id="chips-in-play">0</dd></div>
+        </dl>
+        <ol class="streets" id="streets" aria-label="Betting rounds">
+          <li>Preflop</li><li>Flop</li><li>Turn</li><li>River</li>
+        </ol>
+        <section class="last-hand" id="last-hand" aria-label="Last hand" hidden><strong id="last-label"></strong><p id="last-result"></p></section>
+      </section>
+
+      <section class="panel player-panel" id="player-panel" aria-labelledby="players-title">
+        <div class="panel-head"><h2 id="players-title">Players</h2><span class="badge numbers" id="player-count">0 seated</span></div>
+        <form class="add-form" id="add-form">
+          <label class="field" for="player-name">Player name<input type="text" id="player-name" placeholder="e.g. Alex" maxlength="32" autocomplete="off" required></label>
+          <label class="field" for="player-chips">Starting chips<input class="numbers" type="number" id="player-chips" value="1000" min="1" max="1000000000" step="1" inputmode="numeric" required></label>
+          <button class="button primary" type="submit">Add player</button>
+        </form>
+        <p class="hint roster-hint" id="roster-hint" hidden>Tap a seat to edit a player’s name or chips.</p>
+        <form class="blinds-form" id="blinds-form">
+          <div class="blinds-fields">
+            <label class="field" for="minimum-bet">Minimum bet (big blind)<input class="numbers" id="minimum-bet" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required></label>
+            <button class="button subtle" type="submit">Set blinds</button>
+          </div>
+          <p class="hint numbers" id="blinds-summary"></p>
+        </form>
+      </section>
+    </div>
+    <footer class="foot">
+      <span class="saved" id="save-status">Saved on this device</span>
+      <button class="text-button" type="button" id="reset" hidden>Reset table</button>
+    </footer>
+    <p class="sr-only" id="status" role="status"></p>
+  </main>
+
+  <dialog id="award-dialog" aria-labelledby="award-title">
+    <form id="award-form">
+      <h2 id="award-title">Select winners</h2>
+      <p class="hint" id="award-help"></p>
+      <div class="pot-choices" id="pot-choices"></div>
+      <div class="payout-preview hint" id="payout-preview" aria-live="polite"></div>
+      <div class="dialog-actions">
+        <button class="button subtle" type="button" data-close="award-dialog">Cancel</button>
+        <button class="button primary" type="submit" id="pay">Award pot</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form">
+      <h2 id="edit-title">Edit player</h2>
+      <div class="edit-fields">
+        <label class="field" for="edit-name">Player name<input type="text" id="edit-name" maxlength="32" required></label>
+        <label class="field" for="edit-chips">Chip stack<input type="number" class="numbers" id="edit-chips" min="0" step="1" inputmode="numeric" required></label>
+      </div>
+      <div class="dialog-actions">
+        <button class="button subtle danger" type="button" id="remove">Remove</button>
+        <button class="button subtle" type="button" data-close="edit-dialog">Cancel</button>
+        <button class="button primary" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="move-dialog" aria-labelledby="move-title">
+    <form id="move-form">
+      <h2 id="move-title"></h2>
+      <p class="hint">Set the position from the left and top edges of the table.</p>
+      <div class="edit-fields">
+        <label class="field" for="move-x">From left (%)<input type="number" id="move-x" min="0" max="100" step="0.1" inputmode="decimal" required></label>
+        <label class="field" for="move-y">From top (%)<input type="number" id="move-y" min="0" max="100" step="0.1" inputmode="decimal" required></label>
+      </div>
+      <div class="dialog-actions">
+        <button class="button subtle" type="button" data-close="move-dialog">Cancel</button>
+        <button class="button primary" type="submit">Move player</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <h2 id="reset-title">Reset table?</h2>
+    <p class="hint">This clears all players, chip stacks, and the current hand. You can undo it.</p>
+    <div class="dialog-actions">
+      <button class="button subtle" type="button" data-close="reset-dialog" autofocus>Cancel</button>
+      <button class="button danger" type="button" id="confirm-reset">Reset table</button>
+    </div>
+  </dialog>
+
+  <script>
+    'use strict';
+
+    const $ = id => document.getElementById(id);
+    const storageKey = 'emilia-poker-v1';
+    const streets = ['Preflop', 'Flop', 'Turn', 'River'];
+    const actionPrefixes = ['', 'seat-'];
+    const seatMenu = $('seat-actions');
+    const scene = $('table-scene');
+    const maxAddedChips = 1_000_000_000;
+    const defaultBigBlind = 10;
+    const format = new Intl.NumberFormat().format;
+    const chipCount = value => `${format(value)} ${value === 1 ? 'chip' : 'chips'}`;
+    const sum = values => values.reduce((total, value) => total + value, 0);
+    const emptyTable = () => ({ players: [], nextId: 1, handNumber: 0, hand: null, lastHand: null, bigBlind: defaultBigBlind, button: null });
+    const escaped = value => String(value).replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+
+    let data = emptyTable();
+    let history = [];
+    let selectedId = null;
+    let editId = null;
+    let pendingAward = null;
+    let seatMenuAnchor = null;
+    let drag = null;
+    let ignoreDragClick = false;
+    let movingId = null;
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (saved && Array.isArray(saved.data?.players) && Array.isArray(saved.history)) {
+        data = saved.data;
+        history = saved.history;
+        selectedId = saved.selectedId;
+      }
+    } catch {
+      $('save-status').textContent = 'This session only';
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ data, history, selectedId }));
+        $('save-status').textContent = 'Saved on this device';
+      } catch {
+        $('save-status').textContent = 'This session only';
+      }
+    }
+
+    function remember(label) {
+      history.push({ data: structuredClone(data), selectedId, label });
+      if (history.length > 60) history.shift();
+    }
+
+    function updated(message) {
+      render();
+      save();
+      $('status').textContent = message;
+    }
+
+    const playerById = id => data.players.find(player => player.id === id);
+    const seatFor = id => data.hand?.seats[id];
+    const livePlayers = () => data.players.filter(player => seatFor(player.id) && !seatFor(player.id).folded);
+    const eligibleToAct = player => Boolean(player && seatFor(player.id) && !seatFor(player.id).folded && player.chips > 0);
+    const totalPot = () => data.hand ? sum(Object.values(data.hand.seats).map(seat => seat.total)) : 0;
+    const smallBlindFor = bigBlind => Math.max(1, Math.floor(bigBlind / 2));
+
+    function currentTarget(live) {
+      const hand = data.hand;
+      if (!hand) return 0;
+      const posted = Math.max(0, ...Object.values(hand.seats).map(seat => seat.round));
+      if (!hand.order) return posted;
+      if (live.filter(eligibleToAct).length < 2) return Math.max(0, ...live.map(player => seatFor(player.id).round));
+      return hand.round === 0 ? Math.max(posted, hand.bigBlind) : posted;
+    }
+
+    function waitingFor(live, target) {
+      const hand = data.hand;
+      if (live.length < 2) return [];
+      const eligible = live.filter(eligibleToAct);
+      return eligible.filter(player => {
+        const seat = seatFor(player.id);
+        return seat.round < target || Boolean(hand.order && eligible.length > 1 && seat.actedAt === null);
+      });
+    }
+
+    function after(order, id) {
+      const index = order.indexOf(id);
+      return [...order.slice(index + 1), ...order.slice(0, index + 1)];
+    }
+
+    function selectNext(previousId, live = livePlayers()) {
+      const order = data.hand.order ?? data.players.map(player => player.id);
+      const eligible = data.hand.order ? waitingFor(live, currentTarget(live)) : live.filter(eligibleToAct);
+      const eligibleIds = new Set(eligible.map(player => player.id));
+      selectedId = after(order, previousId).find(id => eligibleIds.has(id)) ?? null;
+    }
+
+    function legalWagers(actor, live, target) {
+      const hand = data.hand;
+      const seat = seatFor(actor?.id);
+      const raisedBy = hand?.raiseSize ?? 1;
+      const min = target + raisedBy;
+      const max = seat ? seat.round + actor.chips : 0;
+      const reopen = !hand?.order || seat?.actedAt === null || target - seat?.actedAt >= raisedBy;
+      const canRaise = Boolean(seat && reopen && max > target && live.some(player => player.id !== actor.id && player.chips > 0));
+      return { min, max, canRaise };
+    }
+
+    function canAwardPot(live, pending) {
+      if (!data.hand || !live.length || pending.length) return false;
+      return !data.hand.order || live.length === 1 || data.hand.round === streets.length - 1 || live.filter(eligibleToAct).length < 2;
+    }
+
+    function putChips(player, amount) {
+      const seat = seatFor(player.id);
+      player.chips -= amount;
+      seat.round += amount;
+      seat.total += amount;
+    }
+
+    function advanceAction(previousId) {
+      const live = livePlayers();
+      selectNext(previousId, live);
+      if (selectedId !== null || !data.hand.order) return '';
+
+      // When betting closes, return any wager that no opponent matched on this street.
+      const ranked = data.hand.order.map(playerById).sort((a, b) => seatFor(b.id).round - seatFor(a.id).round);
+      const excess = seatFor(ranked[0].id).round - seatFor(ranked[1].id).round;
+      if (!excess) return '';
+      putChips(ranked[0], -excess);
+      return ` ${chipCount(excess)} returned to ${ranked[0].name}.`;
+    }
+
+    function clockwiseOrder() {
+      const area = scene.getBoundingClientRect();
+      const angle = player => {
+        const card = scene.querySelector(`[data-move="${player.id}"]`).closest('.seat-slot').getBoundingClientRect();
+        const x = (card.left + card.width / 2 - area.left) / area.width - .5;
+        const y = (card.top + card.height / 2 - area.top) / area.height - .5;
+        return (Math.atan2(x, -y) + 2 * Math.PI) % (2 * Math.PI);
+      };
+      return data.players.map(player => ({ id: player.id, angle: angle(player) }))
+        .sort((a, b) => a.angle - b.angle || a.id - b.id).map(player => player.id);
+    }
+
+    function seating() {
+      const assigned = new Map(data.players.filter(player => player.seat).map(player => [player.seat, player]));
+      const split = Math.ceil(data.players.length / 2);
+      data.players.forEach((player, index) => {
+        if (player.seat) return;
+        const rail = index < split ? 'far' : 'near';
+        const count = index < split ? split : data.players.length - split;
+        const position = index < split ? index : index - split;
+        const preferred = count === 1 ? 2 : count === 2 ? 1 + position * 2 : position + 1;
+        let slot = `${rail}-${preferred}`;
+        if (assigned.has(slot)) {
+          let next = 1;
+          while (assigned.has(`${rail}-${next}`)) next += 1;
+          slot = `${rail}-${next}`;
+        }
+        assigned.set(slot, player);
+      });
+      return assigned;
+    }
+
+    function renderSeats(live) {
+      const assigned = seating();
+      const cardFor = player => {
+        const seat = seatFor(player.id);
+        const name = escaped(player.name);
+        const hand = data.hand;
+        const canAct = live.length > 1 && eligibleToAct(player) && (!hand.order || player.id === selectedId);
+        let status = '';
+        if (seat?.folded) status = 'Folded';
+        else if (seat && !player.chips) status = 'All-in';
+        else if (!player.chips) status = 'Out of chips';
+        else if (data.hand && !seat) status = 'Sitting out';
+        const contribution = seat?.total ? `In pot ${format(seat.total)}` : '';
+        const roles = [];
+        if (player.id === hand?.dealerId) roles.push('Dealer');
+        if (player.id === hand?.smallBlindId) roles.push('SB');
+        if (player.id === hand?.bigBlindId) roles.push('BB');
+        const detail = [...roles, status, contribution].filter(Boolean).join(' · ');
+        const contents = `<span class="avatar" aria-hidden="true">${escaped(Array.from(player.name)[0].toLocaleUpperCase())}</span>
+          <span><span class="seat-name">${name}</span><span class="seat-stack numbers">${chipCount(player.chips)}</span>
+          ${detail ? `<span class="seat-status numbers">${detail}</span>` : ''}${canAct ? `<span class="seat-action-label">${hand.order ? 'To act · Actions' : 'Actions'}</span>` : ''}</span>`;
+
+        if (!data.hand) return `<button type="button" class="seat-card" title="Edit ${name}" data-edit="${player.id}" aria-label="Edit ${name}, ${chipCount(player.chips)}">${contents}</button>`;
+        if (canAct) {
+          return `<button type="button" class="seat-card" title="${name}" data-select="${player.id}" aria-pressed="${player.id === selectedId}" aria-haspopup="dialog" aria-expanded="false" aria-controls="seat-actions">${contents}</button>`;
+        }
+        return `<div class="seat-card${seat?.folded ? ' folded' : ''}" title="${name}">${contents}</div>`;
+      };
+      const cardWithGrip = player => `${cardFor(player)}<button type="button" class="seat-grip" data-move="${player.id}" aria-label="Move ${escaped(player.name)}" title="Move ${escaped(player.name)}"></button>`;
+      const renderSlot = (slot, tag) => {
+        const player = assigned.get(slot);
+        return `<${tag} class="seat-slot" data-seat="${slot}">${player && !player.position ? cardWithGrip(player) : ''}</${tag}>`;
+      };
+
+      scene.classList.toggle('has-seats', assigned.size > 0);
+      $('seat-help').hidden = assigned.size === 0;
+      for (const rail of ['far', 'near']) {
+        const last = Math.max(3, ...Array.from(assigned.keys(), slot => slot.startsWith(`${rail}-`) ? Number(slot.split('-')[1]) : 0));
+        const list = $(`${rail}-seats`);
+        list.hidden = assigned.size === 0;
+        list.innerHTML = Array.from({ length: last }, (_, index) => renderSlot(`${rail}-${index + 1}`, 'li')).join('');
+      }
+      for (const side of ['left', 'right']) {
+        const spot = $(`${side}-seat`);
+        spot.hidden = assigned.size === 0;
+        spot.innerHTML = renderSlot(side, 'div');
+      }
+      $('free-seats').innerHTML = data.players.filter(player => player.position)
+        .sort((a, b) => a.position.order - b.position.order)
+        .map(player => `<div class="seat-slot free-seat" style="--seat-x:${player.position.x};--seat-y:${player.position.y}">${cardWithGrip(player)}</div>`).join('');
+    }
+
+    function render() {
+      closeSeatActions();
+      const hand = data.hand;
+      const live = livePlayers();
+      const target = currentTarget(live);
+      const pot = totalPot();
+      const pending = waitingFor(live, target);
+      const canAward = canAwardPot(live, pending);
+      const fundedPlayers = data.players.filter(player => player.chips > 0).length;
+      if (hand && (hand.order ? !pending.some(player => player.id === selectedId) : !eligibleToAct(playerById(selectedId)))) selectNext(selectedId, live);
+      const actor = hand ? playerById(selectedId) : null;
+      const canAct = Boolean(actor && live.length > 1);
+      const seat = canAct ? seatFor(actor.id) : null;
+      const owed = seat ? Math.max(0, target - seat.round) : 0;
+      const toCall = canAct ? Math.min(owed, actor.chips) : 0;
+      const { min, max, canRaise } = legalWagers(canAct ? actor : null, live, target);
+      const shortAllIn = canRaise && max < min;
+
+      $('layout').classList.toggle('playing', Boolean(hand));
+      $('hand-badge').textContent = hand ? `Hand ${String(data.handNumber).padStart(2, '0')}` : 'Between hands';
+      $('hand-badge').classList.toggle('live', Boolean(hand));
+      $('pot').textContent = format(pot);
+      $('pot').classList.toggle('long', format(pot).length > 6);
+      $('pot-summary').hidden = !data.players.some(player => player.position);
+      $('pot-summary').textContent = `Pot · ${format(pot)}`;
+      $('current-bet').textContent = format(target);
+      $('in-hand').textContent = live.length;
+      $('chips-in-play').textContent = format(pot + sum(data.players.map(player => player.chips)));
+      Array.from($('streets').children).forEach((item, index) => {
+        const current = hand?.round === index;
+        item.classList.toggle('current', current);
+        item.classList.toggle('past', Boolean(hand && index < hand.round));
+        if (current) item.setAttribute('aria-current', 'step');
+        else item.removeAttribute('aria-current');
+      });
+
+      $('player-count').textContent = `${data.players.length} seated`;
+      $('player-panel').hidden = Boolean(hand);
+      $('roster-hint').hidden = data.players.length === 0;
+      renderSeats(live);
+      if (!hand) {
+        $('minimum-bet').value = data.bigBlind ?? defaultBigBlind;
+        renderBlindSummary();
+      }
+
+      $('start').hidden = Boolean(hand);
+      $('start').disabled = fundedPlayers < 2;
+      $('bet-controls').hidden = !hand;
+      if (canAct) $('actor-hint').textContent = `${actor.name} to act · ${owed ? `${chipCount(toCall)} to call` : 'Can check'}`;
+      else if (hand) $('actor-hint').textContent = live.length === 1 ? `${live[0].name} is the last player in the hand.` : 'Betting is complete.';
+      else $('actor-hint').textContent = fundedPlayers < 2 ? 'At least two players need chips to start.' : 'Ready to deal the next hand.';
+
+      $('seat-action-title').textContent = actor?.name ?? '';
+      $('seat-owed').textContent = owed ? `${chipCount(toCall)} to call` : 'Can check';
+      for (const prefix of actionPrefixes) {
+        $(`${prefix}fold`).disabled = !canAct;
+        $(`${prefix}call`).disabled = !canAct;
+        $(`${prefix}call`).textContent = !owed ? 'Check' : `${toCall === actor.chips ? 'All-in call' : 'Call'} ${format(toCall)}`;
+        $(`${prefix}amount-label`).textContent = target ? 'Raise to' : 'Bet amount';
+        $(`${prefix}amount`).min = Math.min(min, max);
+        $(`${prefix}amount`).max = max;
+        $(`${prefix}amount`).placeholder = canRaise && hand.order ? `Min ${format(min)}` : 'Chips';
+        $(`${prefix}amount`).disabled = !canRaise;
+        if (shortAllIn) $(`${prefix}amount`).value = max;
+        $(`${prefix}bet`).disabled = !canRaise;
+        $(`${prefix}bet`).textContent = shortAllIn ? 'All-in' : target ? 'Raise' : 'Bet';
+      }
+      const nextStreet = hand ? streets[hand.round + 1] : null;
+      $('next').hidden = Boolean(hand?.order && (!nextStreet || live.length < 2));
+      $('next').disabled = !hand || live.length < 2 || !nextStreet || pending.length > 0;
+      $('next').textContent = hand?.order && nextStreet ? `Deal ${nextStreet.toLowerCase()}` : 'Next round';
+      $('award').disabled = !canAward;
+      let note = '';
+      if (hand && !hand.order) note = 'This hand uses manual betting. Blinds and turn order start with the next hand.';
+      else if (canAct && canRaise && !shortAllIn) note = `${target ? 'Minimum raise to' : 'Minimum bet'} ${format(min)}.`;
+      else if (canAct && shortAllIn) note = 'A smaller wager is allowed if it uses the player’s full stack.';
+      else if (hand?.order && canAward && nextStreet && live.length > 1) note = 'Deal the remaining community cards, then select the winners.';
+      else if (hand?.order && !canAct && nextStreet && live.length > 1) note = `Deal the ${nextStreet.toLowerCase()} to start the next round.`;
+      $('round-note').textContent = note;
+      $('round-note').hidden = !note;
+
+      $('last-hand').hidden = !data.lastHand;
+      if (data.lastHand) {
+        $('last-label').textContent = `Hand ${String(data.lastHand.number).padStart(2, '0')} result`;
+        $('last-result').textContent = data.lastHand.result;
+      }
+      $('undo').disabled = history.length === 0;
+      $('undo').title = history.length ? `Undo ${history.at(-1).label}` : '';
+      $('reset').hidden = !data.players.length && !data.handNumber;
+    }
+
+    function readName(input) {
+      const name = input.value.trim();
+      input.setCustomValidity(name ? '' : 'Enter a player name.');
+      if (!name) input.reportValidity();
+      return name;
+    }
+
+    $('add-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const name = readName($('player-name'));
+      const chips = $('player-chips').valueAsNumber;
+      if (data.hand || !name || !Number.isInteger(chips) || chips < 1 || chips > maxAddedChips) return;
+      remember('add player');
+      data.players.push({ id: data.nextId++, name, chips });
+      $('player-name').value = '';
+      updated(`${name} added with ${chipCount(chips)}.`);
+      $('player-name').focus();
+    });
+
+    for (const id of ['player-name', 'edit-name']) $(id).addEventListener('input', event => event.target.setCustomValidity(''));
+
+    function positionSeatActions() {
+      if (!seatMenuAnchor?.isConnected) return;
+      const anchor = seatMenuAnchor.getBoundingClientRect();
+      const { offsetWidth: width, offsetHeight: height } = seatMenu;
+      const left = anchor.left + (anchor.width - width) / 2;
+      const below = anchor.bottom + 7;
+      const above = anchor.top - height - 7;
+      const top = below + height <= innerHeight - 8 || above < 8 ? below : above;
+      seatMenu.style.left = `${Math.max(8, Math.min(left, document.documentElement.clientWidth - width - 8))}px`;
+      seatMenu.style.top = `${Math.max(8, Math.min(top, innerHeight - height - 8))}px`;
+    }
+
+    function closeSeatActions() {
+      if (seatMenu.matches(':popover-open')) seatMenu.hidePopover();
+    }
+
+    seatMenu.addEventListener('beforetoggle', event => {
+      if (event.newState !== 'closed') return;
+      seatMenuAnchor?.setAttribute('aria-expanded', 'false');
+      seatMenuAnchor = null;
+    });
+    window.addEventListener('resize', positionSeatActions);
+    window.addEventListener('scroll', positionSeatActions, { passive: true });
+
+    function positionInScene(left, top, width, height) {
+      const area = scene.getBoundingClientRect();
+      const fraction = (distance, available) => available > 0 ? Math.min(1, Math.max(0, distance / available)) : 0;
+      return { x: fraction(left - area.left, area.width - width), y: fraction(top - area.top, area.height - height) };
+    }
+
+    function movePlayer(id, position) {
+      const player = playerById(id);
+      if (!player) return;
+      const previous = player.position;
+      if (previous && Math.abs(previous.x - position.x) < .0001 && Math.abs(previous.y - position.y) < .0001) return;
+      remember('move player');
+      const order = Math.max(0, ...data.players.map(occupant => occupant.position?.order ?? 0)) + 1;
+      player.position = { ...position, order };
+      updated(`${player.name} moved.`);
+      scene.querySelector(`[data-move="${player.id}"]`)?.focus({ preventScroll: true });
+    }
+
+    function updateDragPosition(event) {
+      const { offsetWidth: width, offsetHeight: height } = drag.preview;
+      const position = positionInScene(event.clientX - drag.grabX * width, event.clientY - drag.grabY * height, width, height);
+      drag.preview.style.setProperty('--seat-x', position.x);
+      drag.preview.style.setProperty('--seat-y', position.y);
+      return position;
+    }
+
+    scene.addEventListener('pointerdown', event => {
+      const grip = event.target.closest('[data-move]');
+      if (!grip || !event.isPrimary || event.button !== 0 || drag) return;
+      ignoreDragClick = false;
+      closeSeatActions();
+      const source = grip.closest('.seat-slot');
+      const { left, top, width, height } = source.getBoundingClientRect();
+      drag = {
+        pointerId: event.pointerId, id: Number(grip.dataset.move), x: event.clientX, y: event.clientY, source,
+        grabX: (event.clientX - left) / width, grabY: (event.clientY - top) / height, preview: null
+      };
+      grip.setPointerCapture(event.pointerId);
+    });
+
+    scene.addEventListener('pointermove', event => {
+      if (drag?.pointerId !== event.pointerId) return;
+      if (!drag.preview) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+        drag.preview = Object.assign(document.createElement('div'), { className: 'seat-slot free-seat drag-preview' });
+        const card = Object.assign(document.createElement('div'), { className: 'seat-card', innerHTML: drag.source.querySelector('.seat-card').innerHTML });
+        drag.preview.setAttribute('aria-hidden', 'true');
+        drag.preview.append(card);
+        $('free-seats').append(drag.preview);
+        scene.classList.add('dragging');
+        drag.source.classList.add('drag-source');
+      }
+      updateDragPosition(event);
+    });
+
+    function finishSeatDrag(event) {
+      if (drag?.pointerId !== event.pointerId) return;
+      const { id, source, preview } = drag;
+      const position = preview && event.type === 'pointerup' ? updateDragPosition(event) : null;
+      drag = null;
+      if (!preview) return;
+      ignoreDragClick = true;
+      preview.remove();
+      scene.classList.remove('dragging');
+      source.classList.remove('drag-source');
+      if (position) movePlayer(id, position);
+    }
+
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) scene.addEventListener(type, finishSeatDrag);
+
+    $('move-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const x = $('move-x').valueAsNumber / 100;
+      const y = $('move-y').valueAsNumber / 100;
+      if (!movingId || !(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return;
+      $('move-dialog').close();
+      movePlayer(movingId, { x, y });
+    });
+
+    scene.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.move) {
+        if (ignoreDragClick && event.detail > 0) {
+          ignoreDragClick = false;
+          return;
+        }
+        movingId = Number(button.dataset.move);
+        const player = playerById(movingId);
+        const { left, top, width, height } = button.closest('.seat-slot').getBoundingClientRect();
+        const { x, y } = player.position ?? positionInScene(left, top, width, height);
+        $('move-title').textContent = `Move ${player.name}`;
+        $('move-x').value = (x * 100).toFixed(1);
+        $('move-y').value = (y * 100).toFixed(1);
+        $('move-dialog').showModal();
+        return;
+      }
+      if (button.dataset.select) {
+        const id = Number(button.dataset.select);
+        if (!eligibleToAct(playerById(id))) return;
+        const sameSeatWasOpen = seatMenuAnchor === button;
+        closeSeatActions();
+        if (sameSeatWasOpen) return;
+        selectedId = id;
+        $('amount').value = '';
+        $('seat-amount').value = '';
+        save();
+        render();
+        seatMenuAnchor = $('table-scene').querySelector(`[data-select="${id}"]`);
+        seatMenuAnchor.focus({ preventScroll: true });
+        seatMenuAnchor.setAttribute('aria-expanded', 'true');
+        seatMenu.showPopover();
+        positionSeatActions();
+        $('seat-call').focus({ preventScroll: true });
+      }
+      if (button.dataset.edit && !data.hand) {
+        editId = Number(button.dataset.edit);
+        const player = playerById(editId);
+        $('edit-name').value = player.name;
+        $('edit-name').setCustomValidity('');
+        $('edit-chips').value = player.chips;
+        $('edit-chips').max = Math.max(maxAddedChips, player.chips);
+        $('edit-dialog').showModal();
+      }
+    });
+
+    $('edit-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const player = playerById(editId);
+      const name = readName($('edit-name'));
+      const chips = $('edit-chips').valueAsNumber;
+      if (data.hand || !player || !name || !Number.isInteger(chips) || chips < 0 || chips > Number($('edit-chips').max)) return;
+      remember('edit player');
+      player.name = name;
+      player.chips = chips;
+      $('edit-dialog').close();
+      updated(`${name} now has ${chipCount(chips)}.`);
+      $('table-scene').querySelector(`[data-edit="${editId}"]`)?.focus();
+    });
+
+    $('remove').addEventListener('click', () => {
+      const player = playerById(editId);
+      if (data.hand || !player) return;
+      remember('remove player');
+      data.players = data.players.filter(candidate => candidate.id !== editId);
+      $('edit-dialog').close();
+      updated(`${player.name} removed.`);
+      $('player-name').focus();
+    });
+
+    function renderBlindSummary() {
+      const minimum = $('minimum-bet');
+      const big = minimum.validity.valid ? minimum.valueAsNumber : data.bigBlind ?? defaultBigBlind;
+      $('blinds-summary').textContent = `Small blind ${format(smallBlindFor(big))} · Big blind ${format(big)}`;
+    }
+
+    $('minimum-bet').addEventListener('input', renderBlindSummary);
+    $('blinds-form').addEventListener('submit', event => {
+      event.preventDefault();
+      if (data.hand || !$('minimum-bet').reportValidity()) return;
+      const big = $('minimum-bet').valueAsNumber;
+      if (big !== (data.bigBlind ?? defaultBigBlind)) {
+        remember('set blinds');
+        data.bigBlind = big;
+      }
+      updated(`Blinds set to ${format(smallBlindFor(big))} and ${format(big)}.`);
+    });
+
+    $('start').addEventListener('click', () => {
+      const funded = data.players.filter(player => player.chips > 0);
+      if (data.hand || funded.length < 2 || !$('minimum-bet').reportValidity()) return;
+      const bigBlind = $('minimum-bet').valueAsNumber;
+      const fullOrder = clockwiseOrder();
+      const fundedIds = new Set(funded.map(player => player.id));
+      const order = fullOrder.filter(id => fundedIds.has(id));
+      const previous = data.button;
+      const rotation = previous && (fullOrder.includes(previous.dealerId) ? fullOrder : previous.order);
+      let dealerId = previous ? after(rotation, previous.dealerId).find(id => fundedIds.has(id)) : null;
+      if (order.length === 2 && fundedIds.has(previous?.bigBlindId)) dealerId = previous.bigBlindId;
+      dealerId ??= funded[0].id;
+      const others = after(order, dealerId);
+      const smallBlindId = order.length === 2 ? dealerId : others[0];
+      const bigBlindId = order.length === 2 ? others[0] : others[1];
+
+      remember('start hand');
+      data.bigBlind = bigBlind;
+      data.button = { dealerId, bigBlindId, order: fullOrder };
+      data.handNumber += 1;
+      data.hand = {
+        round: 0, order, dealerId, smallBlindId, bigBlindId, bigBlind, raiseSize: bigBlind,
+        seats: Object.fromEntries(order.map(id => [id, { round: 0, total: 0, folded: false, actedAt: null }]))
+      };
+      for (const [id, size] of [[smallBlindId, smallBlindFor(bigBlind)], [bigBlindId, bigBlind]]) {
+        const player = playerById(id);
+        putChips(player, Math.min(size, player.chips));
+      }
+      const returned = advanceAction(bigBlindId);
+      $('amount').value = '';
+      updated(`Hand ${data.handNumber} started. Blinds posted.${returned}`);
+      (selectedId ? $('call') : $('next')).focus();
+    });
+
+    function takeAction(action, raiseTo, fromSeat) {
+      const actor = playerById(selectedId);
+      const live = livePlayers();
+      if (!eligibleToAct(actor) || live.length < 2) return;
+      const hand = data.hand;
+      const target = currentTarget(live);
+      if (hand.order && !waitingFor(live, target).includes(actor)) return;
+      const seat = seatFor(actor.id);
+      let moved = 0;
+      if (action === 'bet') {
+        const { min, max, canRaise } = legalWagers(actor, live, target);
+        if (!canRaise || !Number.isInteger(raiseTo) || raiseTo < Math.min(min, max) || raiseTo > max) return;
+        moved = raiseTo - seat.round;
+      } else if (action === 'call') {
+        moved = Math.min(Math.max(0, target - seat.round), actor.chips);
+      }
+
+      let label = 'fold';
+      if (action === 'bet') label = target ? 'raise' : 'bet';
+      if (action === 'call') label = moved ? 'call' : 'check';
+      remember(label);
+      if (action === 'fold') seat.folded = true;
+      putChips(actor, moved);
+      if (hand.order) {
+        seat.actedAt = action === 'bet' ? raiseTo : target;
+        if (action === 'bet') hand.raiseSize = Math.max(hand.raiseSize, raiseTo - target);
+      }
+      const returned = advanceAction(actor.id);
+      $('amount').value = '';
+      $('seat-amount').value = '';
+      const message = moved ? `${actor.name} put ${chipCount(moved)} into the pot.` : `${actor.name} ${label === 'fold' ? 'folded' : 'checked'}.`;
+      updated(`${message}${returned}`);
+      const afterRound = $('next').disabled ? $('award') : $('next');
+      if (fromSeat) {
+        const nextSeat = scene.querySelector(`[data-select="${selectedId}"]`);
+        (nextSeat ?? afterRound).focus({ preventScroll: true });
+      } else if (selectedId === null || document.activeElement.disabled) (selectedId ? $('call') : afterRound).focus();
+    }
+
+    for (const prefix of actionPrefixes) {
+      const fromSeat = Boolean(prefix);
+      $(`${prefix}fold`).addEventListener('click', () => takeAction('fold', undefined, fromSeat));
+      $(`${prefix}call`).addEventListener('click', () => takeAction('call', undefined, fromSeat));
+      $(`${prefix}amount-form`).addEventListener('submit', event => {
+        event.preventDefault();
+        takeAction('bet', $(`${prefix}amount`).valueAsNumber, fromSeat);
+      });
+    }
+
+    $('next').addEventListener('click', () => {
+      const hand = data.hand;
+      const live = livePlayers();
+      if (!hand || live.length < 2 || hand.round >= streets.length - 1 || waitingFor(live, currentTarget(live)).length) return;
+      remember('next round');
+      hand.round += 1;
+      for (const seat of Object.values(hand.seats)) {
+        seat.round = 0;
+        if (hand.order) seat.actedAt = null;
+      }
+      if (hand.order) hand.raiseSize = hand.bigBlind;
+      selectNext(hand.dealerId ?? null);
+      $('amount').value = '';
+      updated(`${streets[hand.round]} betting round.`);
+      if ($('next').disabled) ($('call').disabled ? $('award') : $('call')).focus();
+    });
+
+    function splitPots(live) {
+      const invested = data.players.filter(player => seatFor(player.id)?.total > 0);
+      const levels = [...new Set(invested.map(player => seatFor(player.id).total))].sort((a, b) => a - b);
+      const liveIds = new Set(live.map(player => player.id));
+      const pots = [];
+      const refunds = [];
+      let previousLevel = 0;
+      for (const level of levels) {
+        const contributors = invested.filter(player => seatFor(player.id).total >= level);
+        const amount = (level - previousLevel) * contributors.length;
+        previousLevel = level;
+        if (contributors.length === 1) {
+          refunds.push({ id: contributors[0].id, amount });
+          continue;
+        }
+        let eligible = contributors.filter(player => liveIds.has(player.id)).map(player => player.id);
+        const previousPot = pots.at(-1);
+        // With manual action order, a tier can contain only folded contributions.
+        // Those chips belong to the preceding contested pot, if there is one.
+        if (!eligible.length) eligible = previousPot?.eligible ?? [...liveIds];
+        if (previousPot && previousPot.eligible.join(',') === eligible.join(',')) previousPot.amount += amount;
+        else pots.push({ amount, eligible });
+      }
+      if (!pots.length) pots.push({ amount: 0, eligible: [...liveIds] });
+      return { pots, refunds };
+    }
+
+    $('award').addEventListener('click', () => {
+      const live = livePlayers();
+      if (!canAwardPot(live, waitingFor(live, currentTarget(live)))) return;
+      pendingAward = splitPots(live);
+      const { pots } = pendingAward;
+      $('award-help').textContent = pots.length === 1
+        ? 'Pick one winner, or select more than one to split the pot.'
+        : 'Pick the winner or winners for each pot. Each pot shows only the players eligible for it.';
+      $('pot-choices').innerHTML = pots.map((pot, index) => {
+        const label = index ? `Side pot ${index}` : pots.length === 1 ? 'Pot' : 'Main pot';
+        const choices = pot.eligible.map(id => `<label class="winner-choice"><input type="checkbox" name="pot-${index}" value="${id}" ${pot.eligible.length === 1 ? 'checked' : ''}><span>${escaped(playerById(id).name)}</span></label>`).join('');
+        return `<fieldset><legend>${label} · ${chipCount(pot.amount)}</legend>${choices}</fieldset>`;
+      }).join('');
+      $('pay').textContent = totalPot() ? 'Award pot' : 'Finish hand';
+      updatePreview();
+      $('award-dialog').showModal();
+    });
+
+    function readPayouts() {
+      const form = new FormData($('award-form'));
+      const awards = new Map();
+      const winners = new Set();
+      let complete = true;
+      let remainderAssigned = false;
+      pendingAward.pots.forEach((pot, index) => {
+        const checked = new Set(form.getAll(`pot-${index}`).map(Number));
+        const selected = pot.eligible.filter(id => checked.has(id));
+        if (!selected.length) {
+          complete = false;
+          return;
+        }
+        const share = Math.floor(pot.amount / selected.length);
+        const remainder = pot.amount % selected.length;
+        remainderAssigned ||= remainder > 0;
+        selected.forEach((id, position) => {
+          winners.add(id);
+          const amount = share + (position < remainder ? 1 : 0);
+          awards.set(id, (awards.get(id) ?? 0) + amount);
+        });
+      });
+      return { awards, winners, complete, remainderAssigned };
+    }
+
+    function updatePreview() {
+      const { awards, complete, remainderAssigned } = readPayouts();
+      $('pay').disabled = !complete;
+      const preview = [];
+      if (awards.size) preview.push(Array.from(awards, ([id, amount]) => `${playerById(id).name} receives ${chipCount(amount)}`).join(' · '));
+      if (remainderAssigned) preview.push('Extra chips go to the first selected winners in player-list order.');
+      if (pendingAward.refunds.length) preview.push(pendingAward.refunds.map(({ id, amount }) => `${chipCount(amount)} returned to ${playerById(id).name} from an uncalled bet`).join(' · '));
+      $('payout-preview').replaceChildren(...preview.map(line => Object.assign(document.createElement('p'), { textContent: line })));
+    }
+
+    $('pot-choices').addEventListener('change', updatePreview);
+    $('award-form').addEventListener('submit', event => {
+      event.preventDefault();
+      if (!pendingAward || !data.hand) return;
+      const { awards, winners, complete } = readPayouts();
+      if (!complete) return;
+      const refunds = pendingAward.refunds;
+      remember('award pot');
+      for (const [id, amount] of awards) playerById(id).chips += amount;
+      for (const { id, amount } of refunds) playerById(id).chips += amount;
+      const results = Array.from(winners, id => awards.get(id) ? `${playerById(id).name} +${format(awards.get(id))}` : playerById(id).name);
+      if (refunds.length) results.push(...refunds.map(({ id, amount }) => `${playerById(id).name} refunded ${format(amount)}`));
+      data.lastHand = { number: data.handNumber, result: results.join(' · ') };
+      data.hand = null;
+      selectedId = null;
+      pendingAward = null;
+      $('award-dialog').close();
+      updated(`Hand complete. ${data.lastHand.result}.`);
+      ($('start').disabled ? $('player-name') : $('start')).focus();
+    });
+
+    for (const button of document.querySelectorAll('[data-close]')) {
+      button.addEventListener('click', () => $(button.dataset.close).close());
+    }
+
+    $('undo').addEventListener('click', () => {
+      const previous = history.pop();
+      if (!previous) return;
+      ({ data, selectedId } = previous);
+      $('amount').value = '';
+      updated(`Undid ${previous.label}.`);
+    });
+
+    $('reset').addEventListener('click', () => $('reset-dialog').showModal());
+    $('confirm-reset').addEventListener('click', () => {
+      remember('reset table');
+      data = emptyTable();
+      selectedId = null;
+      $('amount').value = '';
+      $('reset-dialog').close();
+      updated('Table reset.');
+      $('player-name').focus();
+    });
+
+    const suitNames = { '♠': 'spades', '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs' };
+    const faceNames = { A: 'ace', K: 'king', Q: 'queen', J: 'jack' };
+    for (const example of document.querySelectorAll('.card-example')) {
+      const descriptions = [];
+      for (const token of example.dataset.cards.split(' ')) {
+        const rank = token.slice(0, -1);
+        const suit = token.slice(-1);
+        descriptions.push(`${faceNames[rank] ?? rank} of ${suitNames[suit]}`);
+        const card = document.createElement('span');
+        card.className = suit === '♥' || suit === '♦' ? 'example-card red' : 'example-card';
+        const symbol = Object.assign(document.createElement('span'), { className: 'suit', textContent: suit });
+        card.append(rank, symbol);
+        example.append(card);
+      }
+      example.setAttribute('aria-label', descriptions.join(', '));
+    }
+
+    // Make a small, deterministic felt texture without external assets.
+    const texture = document.createElement('canvas');
+    texture.width = texture.height = 64;
+    const textureContext = texture.getContext('2d');
+    if (textureContext) {
+      const grain = textureContext.createImageData(64, 64);
+      let seed = 12345;
+      for (let offset = 0; offset < grain.data.length; offset += 4) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const tone = seed >>> 31 ? 225 : 20;
+        grain.data.set([tone, tone, tone, (seed >>> 24) % 60], offset);
+      }
+      textureContext.putImageData(grain, 0, 0);
+      document.documentElement.style.setProperty('--felt-grain', `url(${texture.toDataURL()})`);
+    }
+    render();
+    save();
+  </script>
+</body>
+</html>
